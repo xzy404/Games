@@ -13,16 +13,19 @@ import { hint } from './bot';
 import { GameError, draw, pass, play } from './engine';
 import { isAutoSeat } from '../shared';
 import {
-    dequeue, findActiveRoom, findRecentRoom, getStat, heartbeat, isBotUid, joinAndStart,
-    loadRoom, matchQueue, queueInfo, recentMatches, startPractice, withRoom,
+    BOARD_LIMIT, dequeue, findActiveRoom, findRecentRoom, getStat, heartbeat, isBotUid, joinAndStart,
+    loadRoom, matchQueue, queueInfo, recentMatches, startPractice, statRank, topStats, withRoom,
 } from './model';
-import { matchView, roomView } from './view';
+import { boardView, matchView, roomView } from './view';
 import type { Room } from './types';
 
 export const GID = 'uno';
 
 /** 最近对局的硬上限：列表只保留这么多条，配置里调大也没用 */
 export const RECENT_HARD_LIMIT = 20;
+
+/** 排行榜的硬上限：同上，榜单再长也没人看，还白拖慢页面 */
+export const BOARD_HARD_LIMIT = 50;
 
 function domainOf(h: any): string {
     return (h.domain && h.domain._id) || h.args.domainId || 'system';
@@ -46,6 +49,7 @@ export class UnoApiHandler extends Handler {
         try {
             if (op === 'state') return await this.opState(domainId);
             if (op === 'recent') return await this.opRecent(domainId);
+            if (op === 'board') return await this.opBoard(domainId);
             if (op === 'action') return await this.opAction(domainId);
             return this.reply({ ok: false, error: `未知接口：${op || '(空)'}` });
         } catch (e) {
@@ -149,6 +153,26 @@ export class UnoApiHandler extends Handler {
         const limit = Math.max(1, Math.min(RECENT_HARD_LIMIT, Number(this.args.limit) || cfg.recentLimit));
         const list = await recentMatches(domainId, limit);
         this.reply({ ok: true, recent: list.map((m) => matchView(m, this.uid())) });
+    }
+
+    /**
+     * 排行榜。**不参与轮询** —— 榜单几秒钟内不会变，为此每 2.6 秒查一次库不值当。
+     * 首屏那份由 `pageData` 直接嵌进页面，之后只在玩家点「刷新」或自己打完一局时重取。
+     *
+     * 名次单独查一次（`statRank`），是为了让不在前 N 名的玩家也能看到「我第几名」，
+     * 而不是只看到一张与自己无关的榜。
+     */
+    private async opBoard(domainId: string): Promise<void> {
+        const uid = this.uid();
+        const limit = Math.max(1, Math.min(BOARD_HARD_LIMIT, Number(this.args.limit) || BOARD_LIMIT));
+        const [rows, mine] = await Promise.all([
+            topStats(domainId, limit),
+            statRank(domainId, uid),
+        ]);
+        this.reply({
+            ok: true,
+            board: { rows: rows.map((r) => boardView(r, uid)), me: mine },
+        });
     }
 
     private async opAction(domainId: string): Promise<void> {

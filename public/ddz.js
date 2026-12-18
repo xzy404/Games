@@ -33,16 +33,8 @@
 
     // 页面地址：大厅是 /games/<gid>，进了对局就换成 /games/<gid>/room/<房间号>
     var PAGE = PREFIX + '/games/' + (D.gid || 'ddz');
-    function roomUrl(id) { return id ? (PAGE + '/room/' + encodeURIComponent(id)) : PAGE; }
-    function goRoom(id) { location.assign(roomUrl(id)); }
-    function goHome() { location.assign(PAGE); }
 
     // 只改地址栏，不压历史记录 —— 免得返回键卡在半路
-    function syncUrl() {
-        var want = roomUrl(S.room && S.room.id);
-        if (location.pathname === want) return;
-        try { history.replaceState(null, '', want); } catch (e) { /* 不支持就保持原地址 */ }
-    }
     var FACE = (D.cardFace && D.cardFace.ranks) ? D.cardFace : {
         ranks: ['3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K', 'A', '2'],
         suits: ['♠', '♥', '♣', '♦'],
@@ -64,6 +56,7 @@
         room: D.room || null,
         lobby: D.lobby || null,
         recent: D.recent || [],
+        board: D.board || { rows: [], me: null },
         sel: [],
         busy: false,
         skew: 0,
@@ -76,22 +69,21 @@
         replayTimer: 0,
     };
 
-    // ── 基础工具 ────────────────────────────────────────────────────
-    function toast(msg, ms) {
-        var node = $('[data-toast]');
-        if (!node) return;
-        node.textContent = msg;
-        node.hidden = false;
-        clearTimeout(node._timer);
-        node._timer = setTimeout(function () { node.hidden = true; }, ms || 2600);
-    }
+    var common = window.HydroGamesCommon;
+    var navigation = common.createNavigation(PAGE, function () {
+        return S.room && S.room.id;
+    });
+    var roomUrl = navigation.roomUrl;
+    var goRoom = navigation.goRoom;
+    var goHome = navigation.goHome;
+    var syncUrl = navigation.syncUrl;
+    var toast = common.createToast($);
+    var el = common.el;
+    var serverNow = function () { return common.serverNow(S.skew); };
+    var timeText = common.timeText;
 
-    function el(tag, cls, text) {
-        var n = document.createElement(tag);
-        if (cls) n.className = cls;
-        if (text !== undefined && text !== null) n.textContent = String(text);
-        return n;
-    }
+    // ── 基础工具 ────────────────────────────────────────────────────
+
 
     function clear(node) { while (node && node.firstChild) node.removeChild(node.firstChild); }
 
@@ -172,7 +164,6 @@
         return request('POST', 'action', body);
     }
 
-    function serverNow() { return Date.now() + S.skew; }
 
     // ── 匹配 / 战绩 ────────────────────────────────────────────────
     function renderLobby() {
@@ -271,10 +262,6 @@
         }
     }
 
-    function timeText(ts) {        var d = new Date(ts);
-        var p = function (n) { return n < 10 ? '0' + n : String(n); };
-        return (d.getMonth() + 1) + '/' + d.getDate() + ' ' + p(d.getHours()) + ':' + p(d.getMinutes());
-    }
 
     function renderRecent() {
         var box = $('[data-recent]');
@@ -334,6 +321,59 @@
         });
         table.appendChild(tbody);
         box.appendChild(table);
+    }
+
+    // ── 排行榜 ─────────────────────────────────────────────────────
+    /**
+     * 名次直接用数组下标（服务端已经按「得分 → 胜场 → uid」排好序了）。
+     * 客户端**不重新排序**：排序口径只该有一份，就在 `src/games/shared.ts` 的 BOARD_SORT 里。
+     * 前端再排一次的话，迟早出现「榜上的顺序」和「我第几名」对不上。
+     */
+    function renderBoard() {
+        var box = $('[data-rank]');
+        if (!box) return;
+        clear(box);
+        var board = S.board || { rows: [], me: null };
+        var rows = board.rows || [];
+        if (!rows.length) {
+            box.appendChild(el('div', 'hg-empty', '还没有排行榜数据，打一局就能上榜。'));
+            return;
+        }
+        var table = el('table', 'hg-rank');
+        var thead = el('thead');
+        var htr = el('tr');
+        ['名次', '玩家', '累计得分', '场次', '胜率', '地主胜场'].forEach(function (t) {
+            htr.appendChild(el('th', null, t));
+        });
+        thead.appendChild(htr);
+        table.appendChild(thead);
+
+        var tbody = el('tbody');
+        rows.forEach(function (r, i) {
+            var tr = el('tr', r.me ? 'is-me' : null);
+            var rank = el('td', 'hg-rank__num');
+            rank.appendChild(el('span', 'hg-medal' + (i < 3 ? ' hg-medal--' + (i + 1) : ''), i + 1));
+            tr.appendChild(rank);
+            tr.appendChild(el('td', 'hg-rank__name', r.uname || ('用户 ' + r.uid)));
+            // 正分红字、负分绿字 —— 和「最近对局」里那个得分用的是同一套颜色
+            tr.appendChild(el('td', r.score > 0 ? 'pos' : (r.score < 0 ? 'neg' : ''), r.score));
+            tr.appendChild(el('td', 'hg-dim', r.games || 0));
+            tr.appendChild(el('td', 'hg-dim', (r.winRate || 0) + '%'));
+            tr.appendChild(el('td', 'hg-dim', r.landlordWins || 0));
+            tbody.appendChild(tr);
+        });
+        table.appendChild(tbody);
+        box.appendChild(table);
+
+        // 不在前 N 名时补一句「我第几名」，否则玩家只能看到一张跟自己无关的榜。
+        // 名次由服务端算（口径和榜单排序同源），前端不自己数。
+        if (board.me && board.me.rank) {
+            var p = el('p', 'hg-rank__me');
+            p.appendChild(document.createTextNode('我目前第 '));
+            p.appendChild(el('b', null, board.me.rank));
+            p.appendChild(document.createTextNode(' 名 / 共 ' + board.me.total + ' 人有战绩'));
+            box.appendChild(p);
+        }
     }
 
     // ── 牌桌 ───────────────────────────────────────────────────────
@@ -739,6 +779,7 @@
         }
         if (data.lobby) S.lobby = data.lobby;
         if (data.recent) S.recent = data.recent;
+        if (data.board) S.board = data.board;
         // 提示会替玩家选中一手牌。托管中不能选中 —— 那会画出一手亮牌，和「已托管」打架。
         // （服务端在托管时已经回 null 了，这里是第二道；`S.room` 上面刚更新过，读得到最新的 auto。）
         if (data.hint && !selfAuto()) S.sel = data.hint.slice();
@@ -773,7 +814,7 @@
             renderLobby();
             renderRoom();
             if (res.recent) renderRecent();
-            if (S.room && S.room.status === 'finished' && before !== 'finished') loadRecent();
+            if (S.room && S.room.status === 'finished' && before !== 'finished') loadAfterFinish();
         }).catch(function (e) {
             S.busy = false;
             toast(e.message || '网络异常，请稍后重试', 4000);
@@ -791,6 +832,23 @@
         }).catch(function () { /* 最近对局失败不该影响牌桌 */ });
     }
 
+    /**
+     * 排行榜**不参与轮询** —— 榜单几秒钟内不会变，为此每 2.6 秒查一次库不值当。
+     * 首屏那份由服务端嵌在 HgData 里，这里只在「打完一局」和「点刷新」时重取。
+     */
+    function loadBoard() {
+        if (!$('[data-rank]')) return;
+        request('GET', 'board', {}).then(function (res) {
+            if (res && res.ok && res.board) { S.board = res.board; renderBoard(); }
+        }).catch(function () { /* 排行榜失败不该影响牌桌 */ });
+    }
+
+    /** 刚打完一局：榜单和最近对局都可能变了，一起重取 */
+    function loadAfterFinish() {
+        loadRecent();
+        loadBoard();
+    }
+
     function poll() {
         clearTimeout(S.pollTimer);
         if (!alive()) return;
@@ -805,7 +863,7 @@
             if (!room) renderRoom();
             else if (room.rev !== beforeRev) renderRoom();
             else updateTimer();
-            if (beforeStatus !== 'finished' && room && room.status === 'finished') loadRecent();
+            if (beforeStatus !== 'finished' && room && room.status === 'finished') loadAfterFinish();
         }).catch(function (e) {
             S.fails++;
             if (S.fails === 1 || S.fails % 5 === 0) toast(e.message || '状态同步失败', 4000);
@@ -827,12 +885,17 @@
         if (!document.hidden && alive()) { clearTimeout(S.pollTimer); poll(); }
     });
 
+    var brefresh = $('[data-rank-refresh]');
+    if (brefresh) brefresh.addEventListener('click', loadBoard);
+
     var refresh = $('[data-recent-refresh]');
     if (refresh) refresh.addEventListener('click', loadRecent);
 
     renderLobby();
     renderRoom();
     renderRecent();
+    renderBoard();
     loadRecent();
+    loadBoard();
     poll();
 })();

@@ -91,7 +91,7 @@ html.theme--dark .hg-board,
 .hg-room-head a { text-decoration: none; }
 .hg-panel { margin: 0 !important; }
 .hg-panel .section__header h2 { font-size: 16px; }
-.hg-panel--recent { margin-top: 14px !important; }
+.hg-panel--recent, .hg-panel--rank { margin-top: 14px !important; }
 .hg-refresh { cursor: pointer; float: right; }
 .hg-rules { margin: 0; padding-left: 18px; font-size: 13px; color: var(--hg-fg); }
 .hg-rules li { margin-bottom: 5px; line-height: 1.55; }
@@ -267,9 +267,41 @@ html.theme--dark .hg-toast { background: rgba(240, 240, 240, .95); color: #111; 
 .hg-recent .hg-r-p { display: inline-flex; align-items: center; gap: 4px; }
 .hg-recent .hg-r-p.is-me { font-weight: 700; }
 .hg-recent .hg-r-p .hg-r-landlord { color: var(--hg-accent); font-size: 11px; }
-.hg-recent .pos { color: #d92b2b; font-weight: 600; }
-.hg-recent .neg { color: var(--hg-ok); font-weight: 600; }
-.hg-recent .hg-empty { padding: 24px; text-align: center; color: var(--hg-fg-dim); }
+/* 红涨绿跌这套颜色榜单也要用，所以选择器同时写上两个表 —— 抄一份的话，
+   以后改配色必然只改到其中一处。 */
+.hg-recent .pos, .hg-rank .pos { color: #d92b2b; font-weight: 600; }
+.hg-recent .neg, .hg-rank .neg { color: var(--hg-ok); font-weight: 600; }
+/* 空状态那个 div 是 [data-recent] / [data-rank] 的直接子元素，并不在 table 里，
+   所以前缀得用容器属性。（旧写法 `.hg-recent .hg-empty` 要求它是表格的后代，
+   一条也匹配不上 —— 顺手修掉。） */
+[data-recent] .hg-empty, [data-rank] .hg-empty { padding: 24px; text-align: center; color: var(--hg-fg-dim); }
+
+/* ── 排行榜表 ───────────────────────────────────────────────────
+   骨架刻意跟「最近对局」保持一致（同一套内边距、同一个斑马 hover），
+   两块的观感才是一家的。 */
+.hg-rank { width: 100%; border-collapse: collapse; font-size: 13px; }
+.hg-rank th, .hg-rank td { padding: 8px 10px; border-bottom: 1px solid var(--hg-border); text-align: left; color: var(--hg-fg); }
+.hg-rank th { font-size: 12px; color: var(--hg-fg-dim); font-weight: 500; background: var(--hg-bg-soft); white-space: nowrap; }
+.hg-rank tbody tr:hover { background: var(--hg-bg-soft); }
+/* 自己那一行整行点亮：榜单里第一眼要找的就是自己 */
+.hg-rank tbody tr.is-me { background: var(--hg-bg-sunk); }
+.hg-rank tbody tr.is-me .hg-rank__name { font-weight: 700; color: var(--hg-accent); }
+.hg-rank__num { width: 58px; color: var(--hg-fg-dim); }
+.hg-rank__name { max-width: 190px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hg-medal {
+    display: inline-flex; align-items: center; justify-content: center;
+    width: 22px; height: 22px; border-radius: 50%; font-size: 12px; font-weight: 700;
+}
+/* 只有前三名带底色（`--1/2/3` 由前端按名次拼上去），第四名往后就是个普通数字。
+   底色是写死的实色，深浅主题下都不用换。 */
+.hg-medal--1 { background: #f0b429; color: #3a2600; }
+.hg-medal--2 { background: #c3ccd6; color: #2a3038; }
+.hg-medal--3 { background: #d09a63; color: #331c06; }
+.hg-rank__me {
+    margin: 0; padding: 10px 14px; font-size: 13px; color: var(--hg-fg);
+    border-top: 1px solid var(--hg-border); background: var(--hg-bg-soft);
+}
+.hg-rank__me b { color: var(--hg-accent); font-size: 15px; }
 
 /* ── UNO 专用 ───────────────────────────────────────────────────
    牌面底色由牌的颜色决定，所以牌自己带背景；为了让白字在任何主题下都读得清，

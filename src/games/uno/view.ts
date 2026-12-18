@@ -137,7 +137,30 @@ export function replayView(room: Room) {
     };
 }
 
-/** 最近对局记录的展示形态 */
+/**
+ * 排行榜一行的展示形态。
+ *
+ * 胜率在这里算好再下发（交给前端算，两个游戏要各写一遍四舍五入）；
+ * 也不把 Mongo 文档原样发出去 —— 那会带上 `_id`（ObjectId）和各种内部字段。
+ *
+ * UNO 没有地主这一说，所以第六列给的是「最高单局」（`best`，一局吃到的最高分），
+ * 也就不带斗地主才用的 `landlordWins`。
+ */
+export function boardView(row: any, uid: number) {
+    const games = row.games || 0;
+    const wins = row.wins || 0;
+    return {
+        uid: row.uid,
+        uname: row.uname || `用户 ${row.uid}`,
+        score: row.score || 0,
+        games,
+        wins,
+        winRate: games ? Math.round((wins / games) * 100) : 0,
+        best: row.best || 0,
+        me: !!uid && row.uid === uid,
+    };
+}
+
 export function matchView(match: any, uid: number) {
     // 赢家按**座位号**认，不按 uid —— 一桌可能有 3 个机器人，uid 全是 0
     const seats = (match.seats || []).map((s: any) => ({

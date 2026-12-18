@@ -117,6 +117,19 @@ export function recentMatches(domainId: string, limit = 20) {
     return S.recentMatches(GID, domainId, limit);
 }
 
+/** 排行榜默认取前多少名。榜单是给人扫一眼的，再长也用不上，还得拖慢页面 */
+export const BOARD_LIMIT = 20;
+
+/** 排行榜前 N 名（按累计得分，口径见 `S.BOARD_SORT`） */
+export function topStats(domainId: string, limit = BOARD_LIMIT) {
+    return S.topStats(GID, domainId, limit);
+}
+
+/** 我在榜上的名次，不在前 N 名时用 */
+export function statRank(domainId: string, uid: number) {
+    return S.statRank(GID, domainId, uid);
+}
+
 export function cleanup(cfg: GamesConfig) {
     return S.cleanupRooms(cfg);
 }

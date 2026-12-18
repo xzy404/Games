@@ -86,6 +86,9 @@ function makePageHandler(g: GameModule): typeof Handler {
                     },
                     lobby: body.lobby,
                     recent: body.recent,
+                    // 排行榜首屏就带上（跟 recent 一样），页面不会先闪一下骨架再填内容；
+                    // 之后只在点「刷新」或自己打完一局时才重取，不参与轮询。
+                    board: body.board,
                     room: body.room,
                     // 大厅页不画牌桌（就算你正在局中，牌桌在 /room/<房间号> 那边）
                     inRoom,

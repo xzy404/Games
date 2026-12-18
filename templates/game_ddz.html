@@ -76,6 +76,23 @@
   </div>
 
 {% if not inRoomPage %}
+  {# ── 排行榜 ───────────────────────────────────────────────────
+     位置是用户指定的：**玩法说明下面、最近对局上面**。
+     它必须落在这个 `if` 里面 —— 房间页只有牌桌，没有榜单。
+
+     钩子叫 data-rank 而**不是** data-board：牌桌自己用的是 `data-board`
+     （见 game/partials/*_board.html），重名的话前端的 `$('[data-board]')`
+     会先命中牌桌，`clear()` 一下就把牌桌整个清空了。 #}
+  <div class="section hg-panel hg-panel--rank">
+    <div class="section__header">
+      <h2>{{ _('排行榜') }}</h2>
+      <span class="hg-dim hg-refresh" data-rank-refresh>{{ _('刷新') }}</span>
+    </div>
+    <div class="section__body no-padding" data-rank>
+      <div class="hg-skeleton">{{ _('正在载入…') }}</div>
+    </div>
+  </div>
+
   {# ── 大厅页下半：最近对局 ───────────────────────────────────── #}
   <div class="section hg-panel hg-panel--recent">
     <div class="section__header">
@@ -95,5 +112,6 @@
    行分隔符，不会转义 `"`。裸写 JSON 时只要有个用户名带 `"` 或 `\`，整段脚本就是语法错误。
    这与 ui-default 的 layout/html5.html 内嵌 UiContext 的写法一致。 #}
 <script>window.HgData = '{{ hgData|json|jsesc|safe }}';</script>
+<script src="/games-common.js?v={{ assetVersion }}"></script>
 <script src="/{{ game.script }}?v={{ assetVersion }}"></script>
 {% endblock %}

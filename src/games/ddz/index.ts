@@ -7,10 +7,10 @@ import { RANK_TEXT, SUIT_TEXT } from './cards';
 import { DdzApiHandler, RECENT_HARD_LIMIT } from './handler';
 import { DDZ_META } from './meta';
 import {
-    cleanup, countActive, getStat, loadRoom,
-    queueInfo, recentMatches, roomStats, roomTickAll, zeroStat,
+    BOARD_LIMIT, cleanup, countActive, getStat, loadRoom,
+    queueInfo, recentMatches, roomStats, roomTickAll, statRank, topStats, zeroStat,
 } from './model';
-import { matchView, roomView } from './view';
+import { boardView, matchView, roomView } from './view';
 
 const GID = 'ddz';
 
@@ -67,15 +67,20 @@ export const ddzModule: GameModule = {
                     summary: { rooms: 0, queue: 0, online: 0 },
                 },
                 recent: [],
+                // 房间页也没有排行榜：牌桌只占一屏，榜是给大厅页看的。
+                // 形状仍然给全（`{ rows, me }`），前端就不用分叉。
+                board: { rows: [], me: null },
                 room: room ? roomView(room, uid) : null,
                 gdata,
             };
         }
 
-        const [queue, stat, recent] = await Promise.all([
+        const [queue, stat, recent, boardRows, boardMe] = await Promise.all([
             queueInfo(domainId, uid),
             getStat(domainId, uid),
             recentMatches(domainId, Math.min(RECENT_HARD_LIMIT, cfg.recentLimit)),
+            topStats(domainId, BOARD_LIMIT),
+            statRank(domainId, uid),
         ]);
         // 大厅页永远不给房间 —— 就算你正在局中，牌桌也只在 /games/ddz/room/<房间号> 上。
         const sum = await roomStats(domainId);
@@ -98,6 +103,7 @@ export const ddzModule: GameModule = {
                 summary: sum,
             },
             recent: recent.map((m) => matchView(m, uid)),
+            board: { rows: boardRows.map((r) => boardView(r, uid)), me: boardMe },
             room: null,
             gdata,
         };

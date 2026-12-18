@@ -36,6 +36,27 @@
     {% endfor %}
   </div>
 
+  <div class="hg-grid" style="margin-top:.8rem">
+    <a class="hg-tile" href="/games/sgs" style="--hg-accent:#b83232">
+      <div class="hg-tile__glyph">杀</div>
+      <div class="hg-tile__body">
+        <div class="hg-tile__title">自定义三国杀</div>
+        <div class="hg-tile__tagline">自定义牌 · 不同身份 · 杀死别人胜利</div>
+        <div class="hg-tile__meta">
+          <span class="hg-chip">多人</span>
+          <span class="hg-chip hg-chip--live"><span id="sgs-tile-online">—</span> 人在线</span>
+          <span class="hg-chip"><span id="sgs-tile-rooms">—</span> 桌进行中</span>
+        </div>
+      </div>
+      <div class="hg-tile__go">进入 →</div>
+    </a>
+  </div>
+  <script>
+  (function(){fetch('/games/api/sgs/stats').then(function(r){return r.json()}).then(function(b){
+    if(!b||!b.ok)return;var a=document.getElementById('sgs-tile-online'),c=document.getElementById('sgs-tile-rooms');
+    if(a)a.textContent=b.online;if(c)c.textContent=b.playing;}).catch(function(){});})();
+  </script>
+
   <div class="hg-note">{{ _('后续会陆续加入更多小游戏，有想玩的可以在讨论区留言。') }}</div>
 </div></div>
 {% endblock %}

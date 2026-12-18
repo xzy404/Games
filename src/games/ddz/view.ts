@@ -120,6 +120,32 @@ export function replayView(room: Room) {
     };
 }
 
+/**
+ * 排行榜一行的展示形态。
+ *
+ * 胜率在这里算好再下发：交给前端算的话，两个游戏要各写一遍四舍五入，
+ * 迟早出现「同一个 66.6% 一个显示 67% 一个显示 66%」。
+ *
+ * 也不把 Mongo 文档原样发出去 —— 那会带上 `_id`（ObjectId）和各种内部字段。
+ *
+ * 只发这个游戏真正要显示的那几列：斗地主的第六列是「地主胜场」，
+ * 所以这里**不带** UNO 才用的 `best`（形状说多了也算一种撒谎，前端会开始猜哪个才是对的）。
+ */
+export function boardView(row: any, uid: number) {
+    const games = row.games || 0;
+    const wins = row.wins || 0;
+    return {
+        uid: row.uid,
+        uname: row.uname || `用户 ${row.uid}`,
+        score: row.score || 0,
+        games,
+        wins,
+        winRate: games ? Math.round((wins / games) * 100) : 0,
+        landlordWins: row.landlordWins || 0,
+        me: !!uid && row.uid === uid,
+    };
+}
+
 /** 最近对局记录的展示形态 */
 export function matchView(match: any, uid: number) {
     const seats = (match.seats || []).map((s: any) => ({

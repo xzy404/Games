@@ -352,6 +352,75 @@ export async function recentMatches(gid: string, domainId: string, limit = 20): 
     return coll(COLL.match).find({ gid, domainId }).sort({ createAt: -1 }).limit(limit).toArray();
 }
 
+// ---------------------------------------------------------------------------
+// 排行榜
+
+/** 排行榜一行的原始形态。展示哪几列由各游戏自己的 `boardView` 决定 */
+export interface StatRow {
+    uid: number;
+    uname: string;
+    score?: number;
+    games?: number;
+    wins?: number;
+    best?: number;
+    landlordGames?: number;
+    landlordWins?: number;
+}
+
+/**
+ * 排行榜的排序口径。**只此一处**，`topStats` 和 `statRank` 必须用同一个 ——
+ * 两边写法只要差一点点，就会出现「榜上没看到我、名次却显示第 3 名」。
+ *
+ * 用「得分 → 胜场 → uid」三级排序而不是「得分 → 胜场 → updatedAt」：
+ * `updatedAt` 会在每次结算时被刷新，同一份战绩排出来的顺序不稳定；
+ * uid 是身份证号，天生稳定，且它已经在 `basic` 那个唯一索引里了。
+ */
+const BOARD_SORT: Record<string, -1 | 1> = { score: -1, wins: -1, uid: 1 };
+
+/**
+ * 排行榜前 N 名。
+ *
+ * 只查有战绩行的人 —— `applyStat` 一开始就把机器人（uid <= 0）挡掉了，
+ * 所以这张榜天然是纯真人榜，这里不用再过滤一遍。
+ */
+export async function topStats(gid: string, domainId: string, limit: number): Promise<StatRow[]> {
+    return coll(COLL.stat)
+        .find({ gid, domainId })
+        .sort(BOARD_SORT)
+        .limit(Math.max(1, limit))
+        .toArray() as Promise<StatRow[]>;
+}
+
+/**
+ * 我在榜上的名次。不在前 N 名时用它把名次补出来（不然玩家只看到「榜上没我」）。
+ *
+ * 「在我前面的人」= 得分更高的 + 同分但胜场更多的 + 同分同胜场但 uid 更小的。
+ * 第三条就是 `BOARD_SORT` 里那个 `uid: 1` 的展开 —— 少了它，同分同胜场的人
+ * 会算出同一个名次，而榜上又确实分出了先后。
+ */
+export async function statRank(
+    gid: string, domainId: string, uid: number,
+): Promise<{ rank: number; total: number } | null> {
+    if (isBotUid(uid)) return null;
+    const mine = await coll(COLL.stat).findOne({ gid, domainId, uid });
+    if (!mine) return null;
+    const score = mine.score || 0;
+    const wins = mine.wins || 0;
+    const [ahead, total] = await Promise.all([
+        coll(COLL.stat).countDocuments({
+            gid,
+            domainId,
+            $or: [
+                { score: { $gt: score } },
+                { score, wins: { $gt: wins } },
+                { score, wins, uid: { $lt: uid } },
+            ],
+        }),
+        coll(COLL.stat).countDocuments({ gid, domainId }),
+    ]);
+    return { rank: ahead + 1, total };
+}
+
 /** 大厅/列表页要的计数：进行中的桌数、排队人数、在线人数 */
 export async function roomStats(gid: string, domainId: string): Promise<{
     rooms: number; queue: number; online: number;
