@@ -130,7 +130,7 @@ html.theme--dark .hg-board,
 .hg-card {
     --hg-cw: 46px; --hg-ch: 64px;
     position: relative; flex: 0 0 auto; width: var(--hg-cw); height: var(--hg-ch);
-    border-radius: 7px; background: #fff; color: #1f2329;
+    border-radius: 0; background: #fff; color: #1f2329;
     border: 1px solid rgba(15, 23, 42, .22);
     box-shadow: 0 1px 2px rgba(15, 23, 42, .2);
     display: flex; flex-direction: column; align-items: center; justify-content: center;
@@ -147,7 +147,7 @@ html.theme--dark .hg-board,
 .hg-card--sm { --hg-cw: 32px; --hg-ch: 45px; }
 .hg-card--sm .hg-card__rank { font-size: 13px; }
 .hg-card--sm .hg-card__suit { font-size: 11px; }
-.hg-card--xs { --hg-cw: 26px; --hg-ch: 36px; border-radius: 5px; }
+.hg-card--xs { --hg-cw: 26px; --hg-ch: 36px; }
 .hg-card--xs .hg-card__rank { font-size: 11px; }
 .hg-card--xs .hg-card__suit { font-size: 9px; }
 .hg-card--md { --hg-cw: 40px; --hg-ch: 56px; }
